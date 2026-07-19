@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能图片压缩与调整工具</title>
+    <style>
+        :root {
+            --primary-color: #5b48e9;
+            --bg-color: #f8f9fa;
+            --text-color: #333;
+            --border-color: #e2e8f0;
+            --shadow: 0 4px 24px rgba(0, 0, 0, 0.05);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            height: fit-content;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            font-size: 24px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            border: 2px dashed var(--primary-color);
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background-color: #fafbff;
+            position: relative;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            background-color: #f0f3ff;
+            border-color: #4338ca;
+        }
+
+        .upload-area svg {
+            width: 48px;
+            height: 48px;
+            fill: var(--primary-color);
+        }
+
+        .upload-area p {
+            margin-top: 10px;
+            color: #64748b;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        /* 控制区 */
+        .controls {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .control-row {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            margin-bottom: 15px;
+        }
+
+        .control-group {
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: #475569;
+        }
+
+        .control-group input[type="number"],
+        .control-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding-bottom: 8px;
+        }
+
+        .checkbox-group label {
+            margin: 0;
+            font-weight: normal;
+            font-size: 14px;
+        }
+
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 5px;
+        }
+
+        .slider-group input[type="range"] {
+            flex: 1;
+            accent-color: var(--primary-color);
+            height: 6px;
+            cursor: pointer;
+        }
+
+        /* 新增：目标大小控制行 */
+        .target-size-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0 5px 0;
+            flex-wrap: wrap;
+        }
+        .target-size-controls .checkbox-wrap {
+            display: flex;
+            align-items: center;
+            font-size: 14px;
+        }
+        .target-size-controls .checkbox-wrap input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            margin-right: 5px;
+            cursor: pointer;
+        }
+        .target-size-controls .size-inputs {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .target-size-controls .size-inputs input {
+            width: 80px;
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+        .target-size-controls .size-inputs select {
+            padding: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+        .target-size-controls .hint-text {
+            font-size: 12px;
+            color: #64748b;
+            opacity: 0.8;
+        }
+        .disabled-element {
+            opacity: 0.5;
+            pointer-events: none;
+            background-color: #e9ecef;
+        }
+
+        /* 预览区 */
+        .preview-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .preview-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .preview-card {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-header {
+            text-align: center;
+            font-weight: 600;
+            padding: 10px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .preview-body {
+            padding: 15px;
+            background: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 200px;
+            position: relative;
+        }
+
+        .preview-body img {
+            max-width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            border-radius: 4px;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .preview-body .placeholder {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .preview-info {
+            padding: 15px;
+            font-size: 14px;
+            color: #475569;
+            line-height: 1.8;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .compression-rate {
+            font-weight: bold;
+        }
+        .compression-rate.negative { color: #10b981; }
+        .compression-rate.positive { color: #ef4444; }
+
+        .processed-info-wrapper {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-download {
+            width: 80%;
+            padding: 10px 0;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 5px;
+        }
+
+        .btn-download:hover {
+            background-color: #4338ca;
+        }
+        .btn-download:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background-color: #94a3b8;
+        }
+
+        /* 压缩结果提示信息 */
+        .result-warning {
+            color: #f59e0b;
+            font-size: 12px;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🖼️ 智能图片压缩与调整工具</h1>
+
+    <div class="upload-area" id="dropZone">
+        <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+        <p>点击选择图片 <strong>或</strong> 拖拽图片到此处</p>
+        <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <div class="controls">
+        <div class="control-row">
+            <div class="control-group">
+                <label>目标宽度 (px)</label>
+                <input type="number" id="widthInput" min="1" value="1920">
+            </div>
+            <div class="control-group">
+                <label>目标高度 (px)</label>
+                <input type="number" id="heightInput" min="1" value="1200">
+            </div>
+            <div class="control-group checkbox-group" style="flex:0.5;">
+                <input type="checkbox" id="lockRatio" checked>
+                <label for="lockRatio">锁定宽高比</label>
+            </div>
+        </div>
+
+        <div class="control-row">
+            <div class="control-group" style="flex:0.5;">
+                <label>输出格式</label>
+                <select id="formatSelect">
+                    <option value="image/jpeg">JPEG</option>
+                    <option value="image/png" selected>PNG (适合透明背景)</option>
+                    <option value="image/webp">WebP (新一代格式)</option>
+                    <option value="image/bmp">BMP</option>
+                </select>
+            </div>
+            <div class="control-group" style="flex:1;">
+                <label>压缩质量: <span id="qualityDisplay">100%</span></label>
+                <div class="slider-group">
+                    <input type="range" id="qualitySlider" min="10" max="100" value="100">
+                </div>
+            </div>
+        </div>
+
+        <!-- 新增：目标文件大小设置 -->
+        <div class="control-row target-size-controls">
+            <div class="checkbox-wrap">
+                <input type="checkbox" id="enableTargetSize">
+                <label for="enableTargetSize"><strong>按指定文件大小压缩</strong></label>
+            </div>
+            <div class="size-inputs">
+                <input type="number" id="targetSizeInput" min="0.1" step="0.1" value="50" disabled>
+                <select id="targetSizeUnit" disabled>
+                    <option value="KB">KB</option>
+                    <option value="MB">MB</option>
+                </select>
+            </div>
+            <span class="hint-text">(支持 JPEG / WebP 格式)</span>
+        </div>
+    </div>
+
+    <div class="preview-container">
+        <!-- 原始图片 -->
+        <div class="preview-card">
+            <div class="preview-header">原始图片</div>
+            <div class="preview-body" id="originalPreviewBody">
+                <div class="placeholder">请上传图片</div>
+            </div>
+            <div class="preview-info" id="originalInfo">
+                <div>尺寸: -</div>
+                <div>大小: -</div>
+                <div>格式: -</div>
+            </div>
+        </div>
+
+        <!-- 处理后的图片 -->
+        <div class="preview-card">
+            <div class="preview-header">处理后预览</div>
+            <div class="preview-body" id="processedPreviewBody">
+                <div class="placeholder">等待处理</div>
+            </div>
+            <div class="preview-info" id="processedInfoContainer">
+                <div class="processed-info-wrapper">
+                    <div id="processedTextInfo">
+                        <div>尺寸: -</div>
+                        <div>大小: -</div>
+                        <div>压缩率: -</div>
+                    </div>
+                    <button class="btn-download" id="downloadBtn" disabled>下载图片</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const uploadArea = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const widthInput = document.getElementById('widthInput');
+    const heightInput = document.getElementById('heightInput');
+    const lockRatio = document.getElementById('lockRatio');
+    const formatSelect = document.getElementById('formatSelect');
+    const qualitySlider = document.getElementById('qualitySlider');
+    const qualityDisplay = document.getElementById('qualityDisplay');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    // 新增功能元素
+    const enableTargetSize = document.getElementById('enableTargetSize');
+    const targetSizeInput = document.getElementById('targetSizeInput');
+    const targetSizeUnit = document.getElementById('targetSizeUnit');
+
+    const originalPreviewBody = document.getElementById('originalPreviewBody');
+    const processedPreviewBody = document.getElementById('processedPreviewBody');
+    const originalInfo = document.getElementById('originalInfo');
+    const processedTextInfo = document.getElementById('processedTextInfo');
+
+    let originalFile = null;
+    let originalImage = null;
+    let processedBlob = null;
+    let processedFileName = '';
+
+    // 格式化文件大小 (大于1MB显示MB, 小于1MB显示KB)
+    function formatFileSize(bytes) {
+        if (bytes === 0) return '0 KB';
+        const k = 1024;
+        if (bytes >= k * k) {
+            return (bytes / (k * k)).toFixed(2) + ' MB';
+        } else {
+            return (bytes / k).toFixed(2) + ' KB';
+        }
+    }
+
+    uploadArea.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('dragover');
+    });
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) handleFile(files[0]);
+    });
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+        if (!file.type.startsWith('image/')) {
+            alert('请上传图片文件！');
+            return;
+        }
+        originalFile = file;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                originalImage = img;
+                showOriginalPreview(file);
+                updateUI(true);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function showOriginalPreview(file) {
+        const url = URL.createObjectURL(file);
+        originalPreviewBody.innerHTML = `<img src="${url}" alt="原始图片">`;
+        const ext = file.name.split('.').pop().toUpperCase();
+        originalInfo.innerHTML = `
+            <div>尺寸: ${originalImage.width} x ${originalImage.height}</div>
+            <div>大小: ${formatFileSize(file.size)}</div>
+            <div>格式: ${ext}</div>
+        `;
+    }
+
+    // 尺寸和格式输入监听
+    widthInput.addEventListener('input', () => updateUI(false));
+    heightInput.addEventListener('input', () => updateUI(false));
+    lockRatio.addEventListener('change', () => updateUI(false));
+    formatSelect.addEventListener('change', () => updateUI(false));
+    qualitySlider.addEventListener('input', () => {
+        qualityDisplay.textContent = qualitySlider.value + '%';
+        updateUI(false);
+    });
+    downloadBtn.addEventListener('click', downloadImage);
+
+    // 新增目标大小功能控制事件
+    enableTargetSize.addEventListener('change', () => {
+        const isEnabled = enableTargetSize.checked;
+        targetSizeInput.disabled = !isEnabled;
+        targetSizeUnit.disabled = !isEnabled;
+        qualitySlider.disabled = isEnabled;
+        
+        if (isEnabled && (formatSelect.value === 'image/png' || formatSelect.value === 'image/bmp')) {
+            alert("按目标大小压缩目前仅支持 JPEG 和 WebP 格式，请先切换输出格式。");
+            enableTargetSize.checked = false;
+            targetSizeInput.disabled = true;
+            targetSizeUnit.disabled = true;
+            qualitySlider.disabled = false;
+            return;
+        }
+        updateUI(false);
+    });
+
+    formatSelect.addEventListener('change', () => {
+        if (enableTargetSize.checked && (formatSelect.value === 'image/png' || formatSelect.value === 'image/bmp')) {
+            alert("该格式不支持精准控制文件大小，目标大小功能已自动关闭。");
+            enableTargetSize.checked = false;
+            targetSizeInput.disabled = true;
+            targetSizeUnit.disabled = true;
+            qualitySlider.disabled = false;
+            updateUI(false);
+        }
+    });
+
+    targetSizeInput.addEventListener('input', () => updateUI(false));
+    targetSizeUnit.addEventListener('change', () => updateUI(false));
+
+    function updateUI(forceOriginalUpdate = false) {
+        if (!originalImage) return;
+        let targetWidth = parseInt(widthInput.value);
+        let targetHeight = parseInt(heightInput.value);
+        if (isNaN(targetWidth) || targetWidth < 1) targetWidth = 1;
+        if (isNaN(targetHeight) || targetHeight < 1) targetHeight = 1;
+
+        if (lockRatio.checked && originalImage) {
+            const ratio = originalImage.width / originalImage.height;
+            const activeId = document.activeElement?.id;
+            if (activeId === 'widthInput') {
+                targetHeight = Math.round(targetWidth / ratio);
+                heightInput.value = targetHeight;
+            } else if (activeId === 'heightInput') {
+                targetWidth = Math.round(targetHeight * ratio);
+                widthInput.value = targetWidth;
+            } else {
+                targetHeight = Math.round(targetWidth / ratio);
+                heightInput.value = targetHeight;
+            }
+        }
+        processImage(targetWidth, targetHeight);
+    }
+
+    // Promise 包装 toBlob
+    function toBlobAsync(canvas, mimeType, quality) {
+        return new Promise(resolve => {
+            canvas.toBlob(resolve, mimeType, quality);
+        });
+    }
+
+    // 核心压缩处理（设为异步以支持二分查找）
+    async function processImage(targetWidth, targetHeight) {
+        if (!originalImage) return;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(originalImage, 0, 0, targetWidth, targetHeight);
+
+        const format = formatSelect.value;
+        let mimeType = format;
+        let ext = format.split('/')[1];
+        if (format === 'image/jpeg') ext = 'jpg';
+
+        const isTargetSizeEnabled = enableTargetSize.checked;
+        let quality = parseInt(qualitySlider.value) / 100;
+
+        // 开启目标大小模式逻辑（仅限 JPEG/WebP）
+        if (isTargetSizeEnabled && (format === 'image/jpeg' || format === 'image/webp')) {
+            const targetVal = parseFloat(targetSizeInput.value);
+            const unit = targetSizeUnit.value;
+            let targetBytes = 0;
+            if (unit === 'KB') targetBytes = targetVal * 1024;
+            else if (unit === 'MB') targetBytes = targetVal * 1024 * 1024;
+
+            if (targetBytes > 0) {
+                let low = 0.1, high = 1.0;
+                let bestBlob = null;
+                let bestSizeDiff = Infinity;
+                const maxIterations = 20; // 安全限制
+
+                for (let i = 0; i < maxIterations; i++) {
+                    const currentQuality = (low + high) / 2;
+                    const blob = await toBlobAsync(canvas, mimeType, currentQuality);
+                    
+                    if (blob.size < targetBytes) {
+                        low = currentQuality; // 目标太大，提高画质增加体积
+                    } else {
+                        high = currentQuality; // 目标太小，降低画质减小体积
+                    }
+
+                    if (Math.abs(blob.size - targetBytes) < Math.abs(bestSizeDiff)) {
+                        bestBlob = blob;
+                        bestSizeDiff = blob.size - targetBytes;
+                    }
+
+                    // 误差在 ±2% 以内视为成功
+                    if (Math.abs(bestSizeDiff) / targetBytes < 0.02) {
+                        break;
+                    }
+                }
+                processedBlob = bestBlob;
+            } else {
+                // 无效数字时回退到滑块
+                processedBlob = await toBlobAsync(canvas, mimeType, quality);
+            }
+        } else {
+            // 原有逻辑（压缩质量滑块控制）
+            processedBlob = await toBlobAsync(canvas, mimeType, quality);
+        }
+
+        if (!processedBlob) {
+            alert('图片压缩处理失败，请重试。');
+            return;
+        }
+
+        const originalNameParts = originalFile.name.split('.');
+        const baseName = originalNameParts.slice(0, -1).join('.') || 'output';
+        processedFileName = `${baseName}_processed.${ext}`;
+
+        const url = URL.createObjectURL(processedBlob);
+        processedPreviewBody.innerHTML = `<img src="${url}" alt="处理后的图片">`;
+
+        const originalSize = originalFile.size;
+        const processedSize = processedBlob.size;
+        const rate = ((processedSize - originalSize) / originalSize * 100);
+        let rateClass = 'negative';
+        if (rate > 0) rateClass = 'positive';
+
+        processedTextInfo.innerHTML = `
+            <div>尺寸: ${targetWidth} x ${targetHeight}</div>
+            <div>大小: ${formatFileSize(processedSize)}</div>
+            <div>
+                压缩率: 
+                <span class="compression-rate ${rateClass}">
+                    ${rate > 0 ? '+' : ''}${rate.toFixed(1)}%
+                </span>
+            </div>
+        `;
+
+        downloadBtn.disabled = false;
+    }
+
+    function downloadImage() {
+        if (!processedBlob) return;
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(processedBlob);
+        link.download = processedFileName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+
+</body>
+</html>
